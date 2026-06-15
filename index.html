@@ -1,0 +1,2504 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CEI - Gestão Interna</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800;14..32,900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --premium-bg: #041128;
+        --premium-panel: #071b3a;
+        --premium-card: #09265a;
+        --premium-cyan: #18c3ff;
+        --premium-text: #eef7ff;
+        --premium-muted: #9eb7d4;
+        --radius-sm: 8px;
+        --radius-md: 14px;
+        --radius-lg: 20px;
+        --radius-xl: 28px;
+        --shadow-card: 0 12px 40px -8px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.2);
+        --transition-default: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      * {
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+
+      /* ========================================
+         CONTROLE DE SCROLL E VISIBILIDADE
+         ======================================== */
+      body.login-active {
+        overflow: hidden !important;
+        height: 100vh !important;
+      }
+
+      body.dashboard-active {
+        overflow: auto !important;
+        height: auto !important;
+      }
+
+      body {
+        transition: background-color 0.3s ease, color 0.3s ease, overflow 0.3s ease;
+        background: radial-gradient(circle at 16% 10%, rgba(10, 132, 255, 0.36), transparent 30%),
+          radial-gradient(circle at 88% 18%, rgba(139, 33, 230, 0.2), transparent 28%),
+          linear-gradient(135deg, #020817 0%, #052e6d 52%, #020817 100%) !important;
+        color: var(--premium-text);
+      }
+
+      #toast-container {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        width: 100%;
+        max-width: 24rem;
+        pointer-events: none;
+      }
+
+      .toast {
+        pointer-events: auto;
+        padding: 1rem 1.25rem;
+        border-radius: 12px;
+        font-weight: 500;
+        font-size: 0.9rem;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        transform: translateX(120%);
+        opacity: 0;
+        transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(10px);
+      }
+
+      .toast.show {
+        transform: translateX(0);
+        opacity: 1;
+      }
+
+      .toast-success {
+        background: rgba(16, 185, 129, 0.15);
+        border-color: rgba(16, 185, 129, 0.3);
+        color: #34d399;
+      }
+
+      .toast-error {
+        background: rgba(239, 68, 68, 0.15);
+        border-color: rgba(239, 68, 68, 0.3);
+        color: #f87171;
+      }
+
+      .toast-info {
+        background: rgba(59, 130, 246, 0.15);
+        border-color: rgba(59, 130, 246, 0.3);
+        color: #60a5fa;
+      }
+
+      /* ========================================
+         LOGIN SCREEN PREMIUM
+         ======================================== */
+      #auth-screen {
+        background: radial-gradient(ellipse at 20% 30%, rgba(10, 132, 255, 0.15), transparent 50%),
+          radial-gradient(ellipse at 80% 70%, rgba(139, 33, 230, 0.1), transparent 40%),
+          #020617;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        position: relative;
+        z-index: 1000;
+      }
+
+      #auth-screen > div {
+        background: rgba(10, 22, 40, 0.7);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(88, 166, 255, 0.08);
+        box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.6);
+        border-radius: var(--radius-lg);
+        padding: 2.5rem;
+        width: 100%;
+        max-width: 440px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      #auth-screen > div::before {
+        content: "";
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 200%;
+        height: 200%;
+        background: radial-gradient(circle at 70% 20%, rgba(10, 132, 255, 0.06), transparent 50%);
+        pointer-events: none;
+      }
+
+      #auth-screen .logo-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-bottom: 2rem;
+        position: relative;
+        z-index: 1;
+      }
+
+      #auth-screen .logo-area .brand {
+        font-size: 1.8rem;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        background: linear-gradient(135deg, #0a84ff, #18c3ff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+      }
+
+      #auth-screen .logo-area .sub {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: rgba(238, 247, 255, 0.3);
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        margin-top: 0.25rem;
+      }
+
+      #auth-screen .logo-area .status-dot {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.08);
+        border: 1px solid rgba(16, 185, 129, 0.1);
+      }
+
+      #auth-screen .logo-area .status-dot span {
+        font-size: 0.6rem;
+        font-weight: 600;
+        color: #34d399;
+      }
+
+      #auth-screen .logo-area .status-dot::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #34d399;
+        animation: pulse-dot 2s ease-in-out infinite;
+      }
+
+      @keyframes pulse-dot {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.5; transform: scale(1.2); }
+      }
+
+      #auth-screen h1 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: white;
+        text-align: center;
+        margin-top: 0.25rem;
+        position: relative;
+        z-index: 1;
+      }
+
+      #auth-screen p {
+        color: rgba(238, 247, 255, 0.4);
+        text-align: center;
+        font-size: 0.85rem;
+        margin-top: 0.25rem;
+        position: relative;
+        z-index: 1;
+      }
+
+      #auth-screen form {
+        position: relative;
+        z-index: 1;
+        margin-top: 1.5rem;
+      }
+
+      #auth-screen form label {
+        display: block;
+        margin-bottom: 0.25rem;
+      }
+
+      #auth-screen form label span {
+        color: rgba(238, 247, 255, 0.5);
+        font-size: 0.8rem;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+      }
+
+      #auth-screen form input {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        border-radius: var(--radius-sm);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        color: white;
+        font-size: 0.9rem;
+        transition: var(--transition-default);
+        outline: none;
+      }
+
+      #auth-screen form input::placeholder {
+        color: rgba(255, 255, 255, 0.15);
+      }
+
+      #auth-screen form input:focus {
+        border-color: rgba(10, 132, 255, 0.3);
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.05);
+      }
+
+      #auth-screen .auth-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.75rem;
+        margin-top: 1.25rem;
+      }
+
+      #auth-screen .auth-buttons button {
+        padding: 0.75rem 1rem;
+        border-radius: var(--radius-sm);
+        font-size: 0.85rem;
+        font-weight: 600;
+        transition: var(--transition-default);
+        cursor: pointer;
+      }
+
+      #login-button {
+        background: linear-gradient(135deg, #0a84ff, #18c3ff);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 16px rgba(10, 132, 255, 0.2);
+      }
+
+      #login-button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3);
+      }
+
+      #login-button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      #signup-button {
+        background: rgba(255, 255, 255, 0.04);
+        color: rgba(238, 247, 255, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+
+      #signup-button:hover {
+        background: rgba(255, 255, 255, 0.08);
+        transform: translateY(-2px);
+      }
+
+      #signup-button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      #auth-message {
+        margin-top: 1rem;
+        font-size: 0.8rem;
+        font-weight: 500;
+        text-align: center;
+        min-height: 1.5rem;
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ========================================
+         DASHBOARD CONTAINER
+         ======================================== */
+      #dashboard-container {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ========================================
+         MODO ESCURO (PADRÃO)
+         ======================================== */
+      body {
+        background: radial-gradient(circle at 16% 10%, rgba(10, 132, 255, 0.36), transparent 30%),
+          radial-gradient(circle at 88% 18%, rgba(139, 33, 230, 0.2), transparent 28%),
+          linear-gradient(135deg, #020817 0%, #052e6d 52%, #020817 100%) !important;
+        color: var(--premium-text);
+      }
+
+      /* ========================================
+         MODO CLARO
+         ======================================== */
+      body.light-mode {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+      }
+
+      body.light-mode #app-shell {
+        background: #ffffff !important;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.08) !important;
+        border: 1px solid rgba(0, 0, 0, 0.04);
+      }
+
+      body.light-mode #app-shell > aside {
+        background: #ffffff !important;
+        box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.04) !important;
+      }
+
+      body.light-mode #app-shell > aside .cei-label {
+        color: #0a84ff;
+      }
+
+      body.light-mode #app-shell > aside .cei-sub {
+        color: rgba(0, 0, 0, 0.3);
+      }
+
+      body.light-mode #app-shell > aside .online-badge {
+        background: rgba(16, 185, 129, 0.1);
+        color: #059669;
+        border-color: rgba(16, 185, 129, 0.2);
+      }
+
+      body.light-mode #app-shell > aside .nav-item {
+        background: rgba(0, 0, 0, 0.04) !important;
+        border-color: rgba(0, 0, 0, 0.04);
+        color: rgba(0, 0, 0, 0.5) !important;
+      }
+
+      body.light-mode #app-shell > aside .nav-item.active {
+        background: linear-gradient(135deg, #0a84ff, #18c3ff) !important;
+        color: white !important;
+      }
+
+      body.light-mode #app-shell > aside .user-email {
+        color: rgba(0, 0, 0, 0.4);
+      }
+
+      body.light-mode #app-shell > main {
+        background: #f1f5f9 !important;
+      }
+
+      /* ====== CARTÕES DE ESTATÍSTICAS ====== */
+      body.light-mode .stat-card {
+        background: #ffffff !important;
+        border-color: rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
+        border-radius: 16px;
+        padding: 24px 24px 20px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      body.light-mode .stat-card .stat-label {
+        color: rgba(0, 0, 0, 0.4) !important;
+      }
+
+      body.light-mode .stat-card .stat-value {
+        color: #0f172a !important;
+        font-size: 2rem !important;
+        font-weight: 800 !important;
+      }
+
+      body.light-mode .stat-card::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 24px;
+        background: url("data:image/svg+xml,%3Csvg width='200' height='24' viewBox='0 0 200 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 12 Q25 2 50 12 T100 12 T150 12 T200 12' stroke='%230a84ff' stroke-width='2' opacity='0.3'/%3E%3C/svg%3E") repeat-x bottom;
+        background-size: 200px 24px;
+      }
+
+      body.light-mode .stat-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+      }
+
+      body.light-mode .stat-icon.bg-blue-500\/20 {
+        background: rgba(10, 132, 255, 0.08) !important;
+        color: #0a84ff !important;
+      }
+
+      body.light-mode .stat-icon.bg-amber-500\/20 {
+        background: rgba(245, 158, 11, 0.08) !important;
+        color: #d97706 !important;
+      }
+
+      body.light-mode .stat-icon.bg-emerald-500\/20 {
+        background: rgba(16, 185, 129, 0.08) !important;
+        color: #059669 !important;
+      }
+
+      body.light-mode .stat-icon.bg-sky-500\/20 {
+        background: rgba(14, 165, 233, 0.08) !important;
+        color: #0284c7 !important;
+      }
+
+      /* ====== GRÁFICO ====== */
+      body.light-mode .chart-container {
+        background: #ffffff !important;
+        border-color: rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
+        border-radius: 16px;
+        padding: 24px;
+      }
+
+      body.light-mode .chart-container h3 {
+        color: #0f172a !important;
+      }
+
+      body.light-mode .chart-container p {
+        color: rgba(0, 0, 0, 0.4) !important;
+      }
+
+      /* ====== BARRA DE FILTROS ====== */
+      body.light-mode .filters-bar {
+        background: #f8fafc !important;
+        border: 1px solid rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03) !important;
+        border-radius: 12px;
+        padding: 16px;
+      }
+
+      body.light-mode .filters-bar label span {
+        color: rgba(0, 0, 0, 0.4) !important;
+        font-weight: 500;
+        font-size: 0.85rem;
+      }
+
+      body.light-mode .filters-bar .premium-input {
+        background: #ffffff !important;
+        border-color: rgba(0, 0, 0, 0.1) !important;
+        color: #0f172a !important;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+      }
+
+      body.light-mode .filters-bar .premium-input:focus {
+        border-color: #0a84ff !important;
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1) !important;
+      }
+
+      body.light-mode .filters-bar button {
+        background: rgba(0, 0, 0, 0.04) !important;
+        color: rgba(0, 0, 0, 0.4) !important;
+        border-color: rgba(0, 0, 0, 0.04) !important;
+        border-radius: 8px;
+        padding: 6px 14px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+      }
+
+      body.light-mode .filters-bar button:hover {
+        background: rgba(0, 0, 0, 0.08) !important;
+      }
+
+      /* ====== TABELA ====== */
+      body.light-mode .table-container {
+        background: #ffffff !important;
+        border-color: rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
+        border-radius: 16px;
+        overflow: hidden;
+      }
+
+      body.light-mode .table-container thead {
+        background: #f8fafc !important;
+      }
+
+      body.light-mode .table-container thead th {
+        color: rgba(0, 0, 0, 0.5) !important;
+        font-weight: 600 !important;
+        text-transform: uppercase;
+        font-size: 0.7rem;
+        letter-spacing: 0.05em;
+      }
+
+      body.light-mode .table-container tbody td {
+        color: rgba(0, 0, 0, 0.7) !important;
+        border-color: rgba(0, 0, 0, 0.04) !important;
+      }
+
+      body.light-mode .table-container tbody tr:hover {
+        background: #f8fafc !important;
+      }
+
+      /* ====== FORMULÁRIO ORÇAMENTO ====== */
+      body.light-mode #orcamento-form {
+        background: #ffffff !important;
+        border-color: rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
+        border-radius: 16px;
+        padding: 20px;
+      }
+
+      body.light-mode #orcamento-form label span {
+        color: rgba(0, 0, 0, 0.5) !important;
+      }
+
+      body.light-mode #orcamento-form .premium-input {
+        background: #f8fafc !important;
+        border-color: rgba(0, 0, 0, 0.08) !important;
+        color: #0f172a !important;
+      }
+
+      body.light-mode #orcamento-form .premium-input:focus {
+        border-color: #0a84ff !important;
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1) !important;
+      }
+
+      /* ====== FORMULÁRIO OKR ====== */
+      body.light-mode #okr-form-container {
+        background: #ffffff !important;
+        border-color: rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
+        border-radius: 16px;
+        padding: 20px;
+      }
+
+      body.light-mode #okr-form-container label span {
+        color: rgba(0, 0, 0, 0.5) !important;
+      }
+
+      body.light-mode #okr-form-container .premium-input {
+        background: #f8fafc !important;
+        border-color: rgba(0, 0, 0, 0.08) !important;
+        color: #0f172a !important;
+      }
+
+      body.light-mode #okr-form-container .premium-input:focus {
+        border-color: #0a84ff !important;
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1) !important;
+      }
+
+      body.light-mode #okr-form-container .btn-gradient {
+        box-shadow: 0 4px 15px rgba(245, 158, 11, 0.2);
+      }
+
+      /* ====== OKR CARDS ====== */
+      body.light-mode .okr-card {
+        background: #ffffff !important;
+        border-color: rgba(0, 0, 0, 0.06) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
+        border-radius: 20px;
+        padding: 20px;
+        backdrop-filter: none !important;
+        transition: all 0.3s ease;
+      }
+
+      body.light-mode .okr-card:hover {
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08) !important;
+        transform: translateY(-2px);
+      }
+
+      body.light-mode .okr-title {
+        color: #0f172a !important;
+        font-weight: 700;
+      }
+
+      body.light-mode .okr-meta {
+        color: rgba(0, 0, 0, 0.5) !important;
+      }
+
+      body.light-mode .okr-meta-item i {
+        color: #0a84ff !important;
+      }
+
+      body.light-mode .okr-input {
+        background: #f8fafc !important;
+        border-color: rgba(0, 0, 0, 0.08) !important;
+        color: #0f172a !important;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 0.75rem;
+      }
+
+      body.light-mode .okr-input:focus {
+        border-color: #0a84ff !important;
+        box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.1) !important;
+      }
+
+      body.light-mode .okr-btn-primary {
+        background: rgba(10, 132, 255, 0.08);
+        color: #0a84ff;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        transition: all 0.2s ease;
+      }
+
+      body.light-mode .okr-btn-primary:hover {
+        background: rgba(10, 132, 255, 0.15);
+      }
+
+      body.light-mode .okr-btn-secondary {
+        background: rgba(0, 0, 0, 0.04);
+        color: rgba(0, 0, 0, 0.4);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.7rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+      }
+
+      body.light-mode .okr-btn-secondary:hover {
+        background: rgba(0, 0, 0, 0.08);
+      }
+
+      body.light-mode .okr-btn-danger {
+        background: rgba(239, 68, 68, 0.06);
+        color: #ef4444;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 0.7rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+      }
+
+      body.light-mode .okr-btn-danger:hover {
+        background: rgba(239, 68, 68, 0.1);
+      }
+
+      body.light-mode .okr-progress-track {
+        background: rgba(0, 0, 0, 0.06);
+        border-radius: 999px;
+        height: 6px;
+      }
+
+      body.light-mode .okr-progress-fill {
+        background: linear-gradient(90deg, #0a84ff, #18c3ff);
+        border-radius: 999px;
+        transition: width 0.6s ease;
+      }
+
+      body.light-mode .okr-circle-bg {
+        stroke: rgba(0, 0, 0, 0.06);
+      }
+
+      body.light-mode .okr-circle-fill {
+        stroke: #0a84ff;
+        filter: drop-shadow(0 0 8px rgba(10, 132, 255, 0.15));
+        transition: stroke-dashoffset 0.6s ease;
+      }
+
+      body.light-mode .okr-circle-text {
+        color: #0f172a;
+      }
+
+      /* ====== CONTROLES ====== */
+      body.light-mode .control-btn {
+        background: rgba(0, 0, 0, 0.04);
+        border-color: rgba(0, 0, 0, 0.04);
+        color: rgba(0, 0, 0, 0.4);
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+      }
+
+      body.light-mode .control-btn:hover {
+        background: rgba(0, 0, 0, 0.08);
+        transform: scale(1.05);
+      }
+
+      body.light-mode .control-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      body.light-mode #section-kicker {
+        color: #0a84ff !important;
+      }
+
+      body.light-mode #section-title {
+        color: #0f172a !important;
+      }
+
+      body.light-mode #status-message {
+        color: rgba(0, 0, 0, 0.4) !important;
+      }
+
+      body.light-mode input[type="range"] {
+        background: rgba(0, 0, 0, 0.08);
+        border-radius: 999px;
+        height: 4px;
+      }
+
+      body.light-mode input[type="range"]::-webkit-slider-thumb {
+        background: #0a84ff;
+        box-shadow: 0 0 12px rgba(10, 132, 255, 0.2);
+        border-radius: 50%;
+        width: 16px;
+        height: 16px;
+      }
+
+      /* ========================================
+         SIDEBAR (MODO ESCURO)
+         ======================================== */
+      @media (min-width: 1024px) {
+        #app-shell {
+          max-width: 1440px;
+          min-height: calc(100vh - 34px) !important;
+          margin: 17px auto;
+          border-radius: 22px;
+          background: linear-gradient(135deg, #061a38 0%, #063b89 48%, #041128 100%) !important;
+          box-shadow: 0 30px 90px rgba(0, 0, 0, 0.46);
+          transition: all 0.3s ease;
+        }
+
+        #app-shell > aside {
+          width: 98px !important;
+          min-width: 98px !important;
+          background: linear-gradient(180deg, #050b22 0%, #07183a 100%) !important;
+          box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.08);
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          padding: 24px 0;
+          border-radius: 22px 0 0 22px !important;
+          transition: all 0.3s ease;
+          overflow: hidden;
+        }
+
+        #app-shell > main {
+          background: radial-gradient(circle at 18% 0%, rgba(24, 195, 255, 0.12), transparent 34%),
+            linear-gradient(135deg, rgba(5, 24, 58, 0.96), rgba(5, 50, 117, 0.88)) !important;
+          border-radius: 0 22px 22px 0 !important;
+          transition: all 0.3s ease;
+        }
+
+        #app-shell > main > div { padding: 26px 30px 30px !important; }
+
+        #app-shell.sidebar-hidden > aside {
+          width: 0 !important;
+          min-width: 0 !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          opacity: 0 !important;
+          overflow: hidden !important;
+        }
+
+        #app-shell.sidebar-hidden > main {
+          border-radius: 22px !important;
+        }
+
+        .sidebar-top {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 4px;
+          margin-bottom: 24px;
+        }
+        
+        .sidebar-top .cei-label {
+          font-size: 0.9rem;
+          font-weight: 900;
+          letter-spacing: 0.08em;
+          color: #eef7ff;
+          text-transform: uppercase;
+        }
+        
+        .sidebar-top .cei-sub {
+          font-size: 0.55rem;
+          font-weight: 700;
+          color: rgba(238, 247, 255, 0.5);
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+        }
+
+        .sidebar-top .online-badge {
+          background: rgba(16, 185, 129, 0.2);
+          color: #34d399;
+          padding: 2px 12px;
+          border-radius: 999px;
+          font-size: 0.55rem;
+          font-weight: 600;
+          border: 1px solid rgba(16, 185, 129, 0.2);
+          margin-top: 4px;
+        }
+
+        #app-shell .nav-item {
+          background: rgba(255, 255, 255, 0.08) !important;
+          border: 1px solid rgba(255, 255, 255, 0.06);
+          color: rgba(238, 247, 255, 0.76) !important;
+          border-radius: 18px !important;
+          width: 56px !important;
+          height: 56px !important;
+          display: flex !important;
+          justify-content: center !important;
+          align-items: center !important;
+          transition: all 0.2s ease;
+          margin-bottom: 8px;
+        }
+
+        #app-shell .nav-item.active {
+          background: linear-gradient(135deg, #0a84ff, #18c3ff) !important;
+          color: white !important;
+          box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3) !important;
+          border-color: transparent !important;
+        }
+
+        #app-shell .nav-item svg {
+          width: 20px;
+          height: 20px;
+        }
+
+        .sidebar-bottom {
+          margin-top: auto;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .sidebar-bottom .user-email {
+          font-size: 0.6rem;
+          color: rgba(238, 247, 255, 0.5);
+          text-align: center;
+          max-width: 80px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        #logout-button {
+          width: 56px !important;
+          height: 56px !important;
+          padding: 0 !important;
+          border-radius: 50% !important;
+          background: linear-gradient(135deg, #0a84ff, #18c3ff) !important;
+          color: white !important;
+          box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3) !important;
+          border: none;
+          font-size: 0 !important;
+          display: flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+        }
+        #logout-button::after { content: "↪"; font-size: 1.3rem; }
+      }
+
+      /* ====== BOTÕES DE CONTROLE ====== */
+      .top-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .control-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        color: rgba(255, 255, 255, 0.7);
+        transition: all 0.2s ease;
+        cursor: pointer;
+      }
+
+      .control-btn:hover {
+        background: rgba(255, 255, 255, 0.15);
+        transform: scale(1.05);
+      }
+
+      .control-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      /* ====== CARTÕES DE ESTATÍSTICAS (MODO ESCURO) ====== */
+      .stat-card {
+        background: linear-gradient(145deg, #0a2a5c, #051d42);
+        border: 1px solid rgba(24, 195, 255, 0.15);
+        border-radius: 16px;
+        padding: 24px 24px 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        transition: all 0.3s ease;
+      }
+      
+      .stat-card::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 24px;
+        background: url("data:image/svg+xml,%3Csvg width='200' height='24' viewBox='0 0 200 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 12 Q25 2 50 12 T100 12 T150 12 T200 12' stroke='%2318c3ff' stroke-width='2' opacity='0.4'/%3E%3C/svg%3E") repeat-x bottom;
+        background-size: 200px 24px;
+        transition: all 0.3s ease;
+      }
+
+      .stat-card .stat-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 12px;
+      }
+
+      .stat-card .stat-label { 
+        color: rgba(190, 213, 244, 0.7) !important; 
+        font-size: 0.7rem !important; 
+        font-weight: 700 !important; 
+        text-transform: uppercase; 
+        letter-spacing: 0.08em; 
+      }
+
+      .stat-card .stat-value { 
+        color: white !important; 
+        font-size: 2rem !important; 
+        font-weight: 800 !important; 
+        text-align: left !important;
+        margin-top: 0 !important;
+        line-height: 1.2;
+        padding-bottom: 8px;
+      }
+
+      .stat-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+      }
+
+      /* ====== GRÁFICO (MODO ESCURO) ====== */
+      .chart-container {
+        background: linear-gradient(145deg, #0a2a5c, #051d42);
+        border: 1px solid rgba(24, 195, 255, 0.15);
+        border-radius: 16px;
+        padding: 24px;
+        transition: all 0.3s ease;
+      }
+      
+      .chart-container h3 { color: white !important; font-size: 1rem; }
+      .chart-container p { color: rgba(190, 213, 244, 0.6) !important; font-size: 0.85rem; }
+
+      /* ====== TABELA (MODO ESCURO) ====== */
+      .table-container {
+        background: rgba(5, 24, 58, 0.6);
+        border: 1px solid rgba(24, 195, 255, 0.1);
+        border-radius: 16px !important;
+        overflow: hidden;
+        transition: all 0.3s ease;
+      }
+      
+      .table-container thead { background: rgba(4, 17, 40, 0.8) !important; }
+      .table-container thead th { color: rgba(190, 213, 244, 0.8) !important; font-weight: 700 !important; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+      .table-container tbody td { color: rgba(238, 247, 255, 0.9) !important; border-color: rgba(126, 173, 230, 0.1) !important; }
+      .table-container tbody tr:hover { background: rgba(10, 132, 255, 0.1) !important; }
+
+      /* ====== INPUTS ====== */
+      .premium-input {
+        background: rgba(13, 52, 113, 0.6) !important;
+        border: 1px solid rgba(24, 195, 255, 0.2) !important;
+        color: white !important;
+        border-radius: 12px !important;
+        padding: 10px 14px !important;
+        font-size: 0.9rem !important;
+        transition: all 0.3s ease;
+      }
+      .premium-input:focus {
+        border-color: #18c3ff !important;
+        box-shadow: 0 0 0 3px rgba(24, 195, 255, 0.2) !important;
+      }
+
+      .btn-gradient {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);
+      }
+
+      /* ====== SLIDER CUSTOMIZADO ====== */
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 999px;
+        height: 4px;
+        outline: none;
+        transition: background 0.2s;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #18c3ff;
+        cursor: pointer;
+        box-shadow: 0 0 12px rgba(24, 195, 255, 0.4);
+        transition: all 0.2s ease;
+      }
+
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.15);
+        box-shadow: 0 0 20px rgba(24, 195, 255, 0.6);
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #18c3ff;
+        cursor: pointer;
+        border: none;
+        box-shadow: 0 0 12px rgba(24, 195, 255, 0.4);
+      }
+
+      /* ====== OKR CARDS (MODO ESCURO) ====== */
+      .okr-card {
+        background: rgba(10, 42, 92, 0.6) !important;
+        backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        padding: 20px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .okr-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(145deg, rgba(24, 195, 255, 0.03), transparent);
+        pointer-events: none;
+        border-radius: 20px;
+      }
+
+      .okr-card:hover {
+        transform: translateY(-6px) !important;
+        border-color: rgba(24, 195, 255, 0.25) !important;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 0 40px rgba(24, 195, 255, 0.05);
+      }
+
+      .okr-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 16px;
+        position: relative;
+        z-index: 1;
+      }
+
+      .okr-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: white;
+        transition: color 0.3s ease;
+      }
+
+      .okr-circle {
+        position: relative;
+        width: 70px;
+        height: 70px;
+        flex-shrink: 0;
+      }
+
+      .okr-circle svg {
+        transform: rotate(-90deg);
+      }
+
+      .okr-circle-bg {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.06);
+        stroke-width: 5;
+      }
+
+      .okr-circle-fill {
+        fill: none;
+        stroke: #18c3ff;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-dasharray: 188.5;
+        stroke-dashoffset: 188.5;
+        transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        filter: drop-shadow(0 0 12px rgba(24, 195, 255, 0.3));
+      }
+
+      .okr-circle-text {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 1rem;
+        font-weight: 800;
+        color: white;
+      }
+
+      .okr-progress-track {
+        width: 100%;
+        height: 6px;
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 999px;
+        overflow: hidden;
+        margin-top: 4px;
+        margin-bottom: 16px;
+        position: relative;
+        z-index: 1;
+      }
+
+      .okr-progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #0a84ff, #18c3ff);
+        transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      .okr-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 16px;
+        font-size: 0.75rem;
+        color: rgba(238, 247, 255, 0.6);
+        position: relative;
+        z-index: 1;
+        transition: color 0.3s ease;
+      }
+
+      .okr-meta-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .okr-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        padding-top: 14px;
+        position: relative;
+        z-index: 1;
+      }
+
+      .okr-actions .col-span-2 {
+        grid-column: span 2;
+      }
+
+      .okr-input {
+        background: rgba(255, 255, 255, 0.06) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        color: white !important;
+        border-radius: 10px !important;
+        padding: 6px 10px !important;
+        font-size: 0.75rem !important;
+        width: 100%;
+        transition: all 0.2s ease;
+      }
+
+      .okr-input:focus {
+        border-color: #18c3ff !important;
+        box-shadow: 0 0 0 3px rgba(24, 195, 255, 0.15) !important;
+        outline: none !important;
+      }
+
+      .okr-btn {
+        border-radius: 10px;
+        padding: 6px 12px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: none;
+      }
+
+      .okr-btn-primary {
+        background: rgba(24, 195, 255, 0.12);
+        color: #18c3ff;
+      }
+      .okr-btn-primary:hover {
+        background: rgba(24, 195, 255, 0.25);
+        transform: translateY(-1px);
+      }
+
+      .okr-btn-danger {
+        background: rgba(239, 68, 68, 0.1);
+        color: #f87171;
+      }
+      .okr-btn-danger:hover {
+        background: rgba(239, 68, 68, 0.2);
+        transform: translateY(-1px);
+      }
+
+      .okr-btn-secondary {
+        background: rgba(255, 255, 255, 0.05);
+        color: rgba(255, 255, 255, 0.6);
+      }
+      .okr-btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.1);
+        transform: translateY(-1px);
+      }
+
+      #okrs-list { display: grid !important; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 1.5rem !important; }
+      @media (min-width: 768px) { #okrs-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (min-width: 1280px) { #okrs-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    </style>
+  </head>
+  <body>
+    <div id="toast-container"></div>
+
+    <!-- Apenas o Auth Screen está presente no DOM inicialmente -->
+    <section id="auth-screen" class="grid min-h-screen place-items-center">
+      <div>
+        <div class="logo-area">
+          <div class="brand">CEI</div>
+          <div class="sub">Hub</div>
+          <div class="status-dot">
+            <span>Online</span>
+          </div>
+        </div>
+
+        <h1>Acede à tua conta</h1>
+        <p>Entra no teu painel de gestão premium</p>
+
+        <form id="auth-form" class="space-y-4">
+          <label class="space-y-1.5">
+            <span>Email</span>
+            <input id="auth-email" name="email" required type="email" autocomplete="email" placeholder="exemplo@email.com" />
+          </label>
+          <label class="space-y-1.5">
+            <span>Password</span>
+            <input id="auth-password" name="password" required minlength="6" type="password" autocomplete="current-password" placeholder="••••••" />
+          </label>
+
+          <div class="auth-buttons">
+            <button id="login-button" type="submit">
+              Login
+            </button>
+            <button id="signup-button" type="button">
+              Criar conta
+            </button>
+          </div>
+        </form>
+
+        <p id="auth-message"></p>
+      </div>
+    </section>
+
+    <!-- O dashboard será inserido dinamicamente aqui pelo JavaScript -->
+    <div id="dashboard-container"></div>
+
+    <script>
+      const supabaseUrl = "https://mmovdgqpwrurcrddyrqx.supabase.co";
+      const supabaseKey = "sb_publishable_vAnSaWRiCmKdTRyHIpcHfw_YUFBkkH7";
+
+      const supabaseClientUrl = supabaseUrl.replace(/\/rest\/v1\/?$/, "");
+      const db = window.supabase ? supabase.createClient(supabaseClientUrl, supabaseKey) : null;
+
+      const estados = ["Pendente", "Faturado", "Em Garantia"];
+      const stateStyles = {
+        Pendente: "bg-amber-500/20 text-amber-300",
+        Faturado: "bg-emerald-500/20 text-emerald-300",
+        "Em Garantia": "bg-sky-500/20 text-sky-300",
+      };
+
+      let allOrcamentos = [];
+      let allOkrs = [];
+      let budgetChart = null;
+      let currentUser = null;
+      let dashboardInjected = false;
+
+      const elements = {
+        authScreen: document.querySelector("#auth-screen"),
+        authForm: document.querySelector("#auth-form"),
+        authEmail: document.querySelector("#auth-email"),
+        authPassword: document.querySelector("#auth-password"),
+        authMessage: document.querySelector("#auth-message"),
+        signupButton: document.querySelector("#signup-button"),
+        toastContainer: document.querySelector("#toast-container"),
+      };
+
+      // ==========================================
+      // CONTROLE DE SCROLL E VISIBILIDADE
+      // ==========================================
+
+      function enableLoginScrollLock() {
+        document.body.classList.add('login-active');
+        document.body.classList.remove('dashboard-active');
+      }
+
+      function enableDashboardScroll() {
+        document.body.classList.remove('login-active');
+        document.body.classList.add('dashboard-active');
+      }
+
+      // ==========================================
+      // SISTEMA DE TOASTS
+      // ==========================================
+
+      function showToast(message, type = 'success') {
+        const toastContainer = document.getElementById('toast-container');
+        
+        let iconName, toastClass;
+        switch(type) {
+          case 'success':
+            iconName = 'check-circle-2';
+            toastClass = 'toast-success';
+            break;
+          case 'error':
+            iconName = 'circle-alert';
+            toastClass = 'toast-error';
+            break;
+          case 'danger':
+            iconName = 'trash-2';
+            toastClass = 'toast-error';
+            break;
+          default:
+            iconName = 'info';
+            toastClass = 'toast-info';
+        }
+
+        const toast = document.createElement('div');
+        toast.className = `toast ${toastClass}`;
+        toast.innerHTML = `
+          <div class="flex items-center gap-3">
+            <i data-lucide="${iconName}" class="size-5"></i>
+            <span>${escapeHtml(message)}</span>
+          </div>
+        `;
+
+        toastContainer.appendChild(toast);
+        if (window.lucide) window.lucide.createIcons();
+
+        requestAnimationFrame(() => {
+          toast.classList.add('show');
+        });
+
+        setTimeout(() => {
+          toast.classList.remove('show');
+          setTimeout(() => {
+            toast.remove();
+          }, 300);
+        }, 3000);
+      }
+
+      // ==========================================
+      // CONSTRUÇÃO DO DASHBOARD (HTML DINÂMICO)
+      // ==========================================
+
+      function buildDashboardHTML() {
+        return `
+          <div id="app-shell" class="flex min-h-screen lg:flex">
+            <aside class="fixed inset-x-0 top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur lg:inset-y-0 lg:left-0 lg:w-72 lg:border-b-0 lg:border-r">
+              <div class="sidebar-top">
+                <div class="cei-label">CEI</div>
+                <div class="cei-sub">Hub</div>
+                <div class="online-badge">Online</div>
+              </div>
+
+              <nav class="flex gap-2 overflow-x-auto px-3 pb-3 lg:flex-col lg:items-center lg:gap-1 lg:px-0 lg:pb-0">
+                <button id="nav-fpas" class="nav-item flex min-w-max items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition duration-200 hover:shadow-sm lg:w-full" data-section="fpas" type="button">
+                  <span class="grid size-8 place-items-center rounded-md bg-teal-100 text-teal-700">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 4h16v16H4z" />
+                      <path d="M8 8h8M8 12h8M8 16h5" />
+                    </svg>
+                  </span>
+                  <span class="lg:hidden">Gestão FPAS</span>
+                </button>
+
+                <button id="nav-okrs" class="nav-item flex min-w-max items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition duration-200 hover:shadow-sm lg:w-full" data-section="okrs" type="button">
+                  <span class="grid size-8 place-items-center rounded-md bg-amber-100 text-amber-700">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 20V10" />
+                      <path d="M18 20V4" />
+                      <path d="M6 20v-6" />
+                    </svg>
+                  </span>
+                  <span class="lg:hidden">Objetivos OKR</span>
+                </button>
+              </nav>
+
+              <div class="sidebar-bottom">
+                <p id="user-email" class="user-email"></p>
+                <button id="logout-button" type="button"></button>
+              </div>
+            </aside>
+
+            <main class="w-full pt-32 lg:ml-72 lg:pt-0">
+              <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+                <header class="mb-6 flex flex-col justify-between gap-4 border-b border-white/10 pb-5 sm:flex-row sm:items-end">
+                  <div>
+                    <p id="section-kicker" class="text-sm font-medium text-cyan-400">Gestão FPAS</p>
+                    <h2 id="section-title" class="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Orçamentos</h2>
+                  </div>
+                  <div class="flex flex-col gap-3 sm:items-end">
+                    <div id="status-message" class="min-h-6 text-sm font-medium text-zinc-400"></div>
+                    <div class="top-controls">
+                      <button id="focus-mode-btn" class="control-btn" title="Modo Foco">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                        </svg>
+                      </button>
+                      <button id="theme-toggle-btn" class="control-btn" title="Alternar Tema">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="5"/>
+                          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+                        </svg>
+                      </button>
+                      <button id="logout-button-mobile" type="button" class="rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:bg-zinc-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-zinc-200 lg:hidden">
+                        Logout
+                      </button>
+                    </div>
+                  </div>
+                </header>
+
+                <section id="section-fpas" class="space-y-6">
+                  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="stat-card">
+                      <div class="stat-header">
+                        <span class="stat-label">Total de Orçamentos</span>
+                        <span class="stat-icon bg-blue-500/20 text-blue-300">
+                          <i data-lucide="file-text" class="size-4"></i>
+                        </span>
+                      </div>
+                      <p id="total-orcamentos" class="stat-value">0</p>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-header">
+                        <span class="stat-label">Pendente</span>
+                        <span class="stat-icon bg-amber-500/20 text-amber-300">
+                          <i data-lucide="clock" class="size-4"></i>
+                        </span>
+                      </div>
+                      <p id="total-pendente" class="stat-value text-amber-400">0,00 €</p>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-header">
+                        <span class="stat-label">Total Faturado</span>
+                        <span class="stat-icon bg-emerald-500/20 text-emerald-300">
+                          <i data-lucide="circle-check" class="size-4"></i>
+                        </span>
+                      </div>
+                      <p id="total-faturado" class="stat-value text-emerald-400">0,00 €</p>
+                    </div>
+                    <div class="stat-card">
+                      <div class="stat-header">
+                        <span class="stat-label">Em Garantia</span>
+                        <span class="stat-icon bg-sky-500/20 text-sky-300">
+                          <i data-lucide="shield" class="size-4"></i>
+                        </span>
+                      </div>
+                      <p id="total-garantia" class="stat-value text-sky-400">0,00 €</p>
+                    </div>
+                  </div>
+
+                  <div class="chart-container">
+                    <div class="mb-4">
+                      <h3 class="text-base font-semibold text-white">Orçamento por estado</h3>
+                      <p class="text-sm text-zinc-400">Totais acumulados por estado dos orçamentos.</p>
+                    </div>
+                    <div class="h-72">
+                      <canvas id="budget-status-chart"></canvas>
+                    </div>
+                  </div>
+
+                  <form id="orcamento-form" class="grid gap-4 rounded-xl border border-white/10 bg-[#0a2a5c]/50 p-5 shadow-lg sm:grid-cols-2 lg:grid-cols-4">
+                    <label class="space-y-2">
+                      <span class="text-sm font-medium text-zinc-300">Cliente</span>
+                      <input id="cliente" name="cliente" required type="text" class="premium-input w-full" />
+                    </label>
+                    <label class="space-y-2">
+                      <span class="text-sm font-medium text-zinc-300">Valor</span>
+                      <input id="valor" name="valor" required min="0" step="0.01" type="number" class="premium-input w-full" />
+                    </label>
+                    <label class="space-y-2">
+                      <span class="text-sm font-medium text-zinc-300">Estado</span>
+                      <select id="estado" name="estado" required class="premium-input w-full">
+                        <option value="Pendente">Pendente</option>
+                        <option value="Faturado">Faturado</option>
+                        <option value="Em Garantia">Em Garantia</option>
+                      </select>
+                    </label>
+                    <label class="space-y-2 sm:col-span-2 lg:col-span-1">
+                      <span class="text-sm font-medium text-zinc-300">Descrição</span>
+                      <input id="descricao" name="descricao" required type="text" class="premium-input w-full" />
+                    </label>
+                    <div class="sm:col-span-2 lg:col-span-4">
+                      <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:bg-blue-500 hover:shadow-xl">
+                        Adicionar orçamento
+                      </button>
+                    </div>
+                  </form>
+
+                  <div class="filters-bar grid gap-4 rounded-xl border border-white/10 bg-[#0a2a5c]/50 p-4 shadow-lg sm:grid-cols-[1fr_220px_auto]">
+                    <label class="space-y-2">
+                      <span class="text-sm font-medium text-zinc-300">Pesquisar cliente</span>
+                      <input id="orcamento-search" type="search" placeholder="Nome do cliente..." class="premium-input w-full" />
+                    </label>
+                    <label class="space-y-2">
+                      <span class="text-sm font-medium text-zinc-300">Filtrar estado</span>
+                      <select id="orcamento-status-filter" class="premium-input w-full">
+                        <option value="">Todos</option>
+                        <option value="Pendente">Pendente</option>
+                        <option value="Faturado">Faturado</option>
+                        <option value="Em Garantia">Em Garantia</option>
+                      </select>
+                    </label>
+                    <div class="flex items-end">
+                      <button id="clear-orcamento-filters" type="button" class="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/20">Limpar</button>
+                    </div>
+                  </div>
+
+                  <div class="table-container">
+                    <div class="flex flex-col justify-between gap-3 border-b border-white/10 px-4 py-3 sm:flex-row sm:items-center">
+                      <div>
+                        <h3 class="text-sm font-semibold text-white">Lista de orçamentos</h3>
+                        <p class="text-xs text-zinc-400">Exporta os dados filtrados atualmente visíveis.</p>
+                      </div>
+                      <button id="export-csv-button" type="button" class="inline-flex items-center justify-center rounded-xl bg-blue-600/20 px-4 py-2 text-sm font-semibold text-blue-300 shadow-sm transition hover:bg-blue-600/30">
+                        Exportar CSV
+                      </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="min-w-full divide-y divide-white/10">
+                        <thead>
+                          <tr>
+                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-400">Cliente</th>
+                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-400">Valor</th>
+                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-400">Estado</th>
+                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-zinc-400">Descrição</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-zinc-400">Ações</th>
+                          </tr>
+                        </thead>
+                        <tbody id="orcamentos-table" class="divide-y divide-white/10"></tbody>
+                      </table>
+                    </div>
+                    <div id="orcamentos-empty" class="hidden px-4 py-10 text-center text-sm text-zinc-400">Nenhum orçamento encontrado.</div>
+                  </div>
+                </section>
+
+                <section id="section-okrs" class="hidden space-y-6">
+                  <div id="okr-form-container" class="rounded-2xl border border-white/10 bg-[#071b3a] p-6 shadow-2xl">
+                    <form id="okr-form" class="grid gap-5 md:grid-cols-2 xl:grid-cols-[1fr_200px_1fr_200px]">
+                      <label class="space-y-2">
+                        <span class="text-sm font-medium text-zinc-300">Título do Objetivo</span>
+                        <input id="titulo" name="titulo" required type="text" placeholder="Ex: Mapear Processo FPAS" class="premium-input w-full" />
+                      </label>
+                      <label class="space-y-2">
+                        <span class="flex items-center justify-between text-sm font-medium text-zinc-300">
+                          Progresso
+                          <strong id="progresso-preview" class="rounded-full bg-amber-500/20 px-3 py-0.5 text-xs text-amber-300">50%</strong>
+                        </span>
+                        <input id="progresso" name="progresso" required min="0" max="100" value="50" type="range" class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-zinc-600 accent-amber-500" />
+                      </label>
+                      <label class="space-y-2">
+                        <span class="text-sm font-medium text-zinc-300">Responsável</span>
+                        <input id="responsavel" name="responsavel" required type="text" placeholder="Nome do responsável" class="premium-input w-full" />
+                      </label>
+                      <label class="space-y-2">
+                        <span class="text-sm font-medium text-zinc-300">Data Limite</span>
+                        <input id="data-limite" name="data_limite" type="date" class="premium-input w-full" />
+                      </label>
+                      <div class="md:col-span-2 xl:col-span-4 flex justify-end">
+                        <button type="submit" class="btn-gradient inline-flex items-center gap-2 rounded-xl px-8 py-3 text-sm font-bold transition-all">
+                          <i data-lucide="plus" class="size-4"></i>
+                          Adicionar objetivo
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
+                  <div class="filters-bar flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/10 bg-[#0a2a5c]/50 p-4">
+                    <div class="flex items-center gap-4">
+                      <span class="text-sm font-semibold text-zinc-400">Filtrar:</span>
+                      <input id="okr-responsavel-filter" type="search" placeholder="Responsável..." class="premium-input w-48 text-sm" />
+                    </div>
+                    <button id="clear-okr-filters" type="button" class="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/20">Limpar</button>
+                  </div>
+
+                  <div id="okrs-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+                  <div id="okrs-empty" class="hidden rounded-xl border border-dashed border-white/20 bg-[#071b3a] px-4 py-10 text-center text-sm text-zinc-500">Nenhum objetivo OKR encontrado.</div>
+                </section>
+
+              </div>
+            </main>
+          </div>
+        `;
+      }
+
+      // ==========================================
+      // FUNÇÕES DE UTILIDADE
+      // ==========================================
+
+      function escapeHtml(value) {
+        return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+      }
+
+      function setStatus(message, type = "info") {
+        const statusMessage = document.querySelector("#status-message");
+        if (!statusMessage) return;
+        const colors = { info: "text-zinc-400", success: "text-emerald-400", error: "text-red-400" };
+        statusMessage.className = `min-h-6 text-sm font-medium ${colors[type]}`;
+        statusMessage.textContent = message;
+        if (message) {
+          window.clearTimeout(setStatus.timer);
+          setStatus.timer = window.setTimeout(() => setStatus(""), 3500);
+        }
+      }
+
+      function setAuthMessage(message, type = "info") {
+        const colors = { info: "text-zinc-400", success: "text-emerald-400", error: "text-red-400" };
+        elements.authMessage.className = `mt-4 min-h-5 text-sm font-medium ${colors[type]}`;
+        elements.authMessage.textContent = message;
+      }
+
+      function requireSupabase() {
+        if (!db) { throw new Error("SDK Supabase não carregado."); }
+      }
+
+      function setActiveSection(section) {
+        const sectionFpas = document.querySelector("#section-fpas");
+        const sectionOkrs = document.querySelector("#section-okrs");
+        const sectionKicker = document.querySelector("#section-kicker");
+        const sectionTitle = document.querySelector("#section-title");
+        const navItems = document.querySelectorAll(".nav-item");
+
+        if (!sectionFpas || !sectionOkrs) return;
+
+        const isFpas = section === "fpas";
+        sectionFpas.classList.toggle("hidden", !isFpas);
+        sectionOkrs.classList.toggle("hidden", isFpas);
+        sectionKicker.textContent = isFpas ? "Gestão FPAS" : "Objetivos OKR";
+        sectionTitle.textContent = isFpas ? "Orçamentos" : "Objetivos e Resultados";
+
+        navItems.forEach((item) => {
+          const active = item.dataset.section === section;
+          item.classList.toggle("active", active);
+        });
+      }
+
+      function formatCurrency(value) {
+        return new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(Number(value || 0));
+      }
+
+      function normalizeProgress(value) {
+        return Math.min(100, Math.max(0, Number(value || 0)));
+      }
+
+      function getOkrDeadline(okr) { return okr.data_limite || ""; }
+
+      function formatDate(value) {
+        if (!value) return "Sem prazo";
+        return new Intl.DateTimeFormat("pt-PT").format(new Date(`${value}T00:00:00`));
+      }
+
+      function getBudgetTotals(orcamentos) {
+        return orcamentos.reduce(
+          (acc, orcamento) => {
+            const valor = Number(orcamento.valor || 0);
+            acc.count += 1;
+            if (orcamento.estado === "Pendente") acc.pendente += valor;
+            if (orcamento.estado === "Faturado") acc.faturado += valor;
+            if (orcamento.estado === "Em Garantia") acc.garantia += valor;
+            return acc;
+          },
+          { count: 0, pendente: 0, faturado: 0, garantia: 0 }
+        );
+      }
+
+      function getFilteredOrcamentos() {
+        const orcamentoSearch = document.querySelector("#orcamento-search");
+        const orcamentoStatusFilter = document.querySelector("#orcamento-status-filter");
+        if (!orcamentoSearch || !orcamentoStatusFilter) return [];
+        const query = orcamentoSearch.value.trim().toLowerCase();
+        const estado = orcamentoStatusFilter.value;
+        return allOrcamentos.filter((orcamento) => {
+          const cliente = String(orcamento.cliente || "").toLowerCase();
+          const matchesCliente = !query || cliente.includes(query);
+          const matchesEstado = !estado || orcamento.estado === estado;
+          return matchesCliente && matchesEstado;
+        });
+      }
+
+      function getFilteredOkrs() {
+        const okrResponsavelFilter = document.querySelector("#okr-responsavel-filter");
+        if (!okrResponsavelFilter) return [];
+        const query = okrResponsavelFilter.value.trim().toLowerCase();
+        return allOkrs.filter((okr) => {
+          const responsavel = String(okr.responsavel || "").toLowerCase();
+          return !query || responsavel.includes(query);
+        });
+      }
+
+      function renderOrcamentosTotals(orcamentos) {
+        const totalOrcamentos = document.querySelector("#total-orcamentos");
+        const totalPendente = document.querySelector("#total-pendente");
+        const totalFaturado = document.querySelector("#total-faturado");
+        const totalGarantia = document.querySelector("#total-garantia");
+        if (!totalOrcamentos) return;
+        const totals = getBudgetTotals(orcamentos);
+        totalOrcamentos.textContent = totals.count;
+        totalPendente.textContent = formatCurrency(totals.pendente);
+        totalFaturado.textContent = formatCurrency(totals.faturado);
+        totalGarantia.textContent = formatCurrency(totals.garantia);
+      }
+
+      function updateBudgetChart() {
+        const budgetStatusChart = document.querySelector("#budget-status-chart");
+        if (!window.Chart || !budgetStatusChart) return;
+        
+        const totals = getBudgetTotals(allOrcamentos);
+        const data = [totals.pendente, totals.faturado, totals.garantia];
+        const labels = ["Pendente", "Faturado", "Em Garantia"];
+        const colors = ["#f59e0b", "#10b981", "#0ea5e9"];
+
+        const isLightMode = document.body.classList.contains('light-mode');
+        const textColor = isLightMode ? '#1e293b' : 'rgba(238,247,255,0.7)';
+        const gridColor = isLightMode ? 'rgba(0,0,0,0.06)' : 'rgba(190,213,244,0.1)';
+
+        if (!budgetChart) {
+          budgetChart = new Chart(budgetStatusChart, {
+            type: "bar",
+            data: { labels, datasets: [{ label: "Total por estado", data, backgroundColor: colors, borderColor: colors, borderWidth: 1, borderRadius: 6, maxBarThickness: 72 }] },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { 
+                  grid: { display: false }, 
+                  ticks: { color: textColor, font: { size: 12, weight: "600" } } 
+                },
+                y: { 
+                  beginAtZero: true, 
+                  grid: { color: gridColor }, 
+                  ticks: { color: textColor, callback(value) { return formatCurrency(value); } } 
+                },
+              },
+              plugins: { 
+                legend: { display: false }, 
+                tooltip: { 
+                  backgroundColor: isLightMode ? 'rgba(255,255,255,0.95)' : 'rgba(4,17,40,0.95)', 
+                  borderColor: isLightMode ? 'rgba(0,0,0,0.1)' : 'rgba(24,195,255,0.22)', 
+                  borderWidth: 1, 
+                  padding: 12, 
+                  titleColor: isLightMode ? '#0f172a' : '#eef7ff',
+                  bodyColor: isLightMode ? '#1e293b' : '#eef7ff',
+                  callbacks: { label(context) { return `${context.label}: ${formatCurrency(context.parsed.y)}`; } } 
+                } 
+              },
+            },
+          });
+          return;
+        }
+        
+        budgetChart.data.datasets[0].data = data;
+        budgetChart.options.scales.x.ticks.color = textColor;
+        budgetChart.options.scales.y.ticks.color = textColor;
+        budgetChart.options.scales.y.grid.color = gridColor;
+        budgetChart.options.plugins.tooltip.backgroundColor = isLightMode ? 'rgba(255,255,255,0.95)' : 'rgba(4,17,40,0.95)';
+        budgetChart.options.plugins.tooltip.borderColor = isLightMode ? 'rgba(0,0,0,0.1)' : 'rgba(24,195,255,0.22)';
+        budgetChart.options.plugins.tooltip.titleColor = isLightMode ? '#0f172a' : '#eef7ff';
+        budgetChart.options.plugins.tooltip.bodyColor = isLightMode ? '#1e293b' : '#eef7ff';
+        budgetChart.update();
+      }
+
+      // ==========================================
+      // FUNÇÕES DE CRIAÇÃO DE ELEMENTOS DA TABELA
+      // ==========================================
+
+      function createDeleteButton(label, onClick) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-red-400 hover:bg-red-500/20";
+        button.setAttribute("aria-label", label);
+        button.innerHTML = `
+          <svg class="mr-1.5 size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 6h18" />
+            <path d="M8 6V4h8v2" />
+            <path d="M19 6l-1 14H6L5 6" />
+            <path d="M10 11v6" />
+            <path d="M14 11v6" />
+          </svg>
+          Eliminar
+        `;
+        button.addEventListener("click", onClick);
+        return button;
+      }
+
+      function createStatusSelect(orcamento) {
+        const select = document.createElement("select");
+        select.className = "premium-input py-1 px-2 text-xs w-28";
+        select.setAttribute("aria-label", `Mudar estado de ${orcamento.cliente || "orçamento"}`);
+
+        estados.forEach((estado) => {
+          const option = document.createElement("option");
+          option.value = estado;
+          option.textContent = estado;
+          option.selected = estado === orcamento.estado;
+          select.appendChild(option);
+        });
+
+        select.addEventListener("change", () => updateOrcamento(orcamento.id, { estado: select.value }, select, "Estado atualizado!"));
+        return select;
+      }
+
+      function createValueEditor(orcamento) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "flex items-center gap-2";
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.step = "0.01";
+        input.value = Number(orcamento.valor || 0);
+        input.className = "w-28 premium-input py-1 px-2 text-sm";
+        input.setAttribute("aria-label", `Valor de ${orcamento.cliente || "orçamento"}`);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "rounded-xl bg-blue-600/20 px-3 py-1.5 text-xs font-semibold text-blue-300 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-blue-600/30";
+        button.textContent = "Guardar";
+        button.addEventListener("click", () => {
+          const valor = Number(input.value);
+          if (!Number.isFinite(valor) || valor < 0) {
+            showToast("O valor não pode ser negativo.", "error");
+            input.value = Number(orcamento.valor || 0);
+            return;
+          }
+          updateOrcamento(orcamento.id, { valor }, button, "Valor atualizado!");
+        });
+
+        wrapper.append(input, button);
+        return wrapper;
+      }
+
+      // ==========================================
+      // RENDERIZAÇÃO ORÇAMENTOS
+      // ==========================================
+
+      function renderOrcamentos() {
+        const orcamentos = getFilteredOrcamentos();
+        const orcamentosTable = document.querySelector("#orcamentos-table");
+        const orcamentosEmpty = document.querySelector("#orcamentos-empty");
+        if (!orcamentosTable) return;
+        orcamentosTable.innerHTML = "";
+        orcamentosEmpty.classList.toggle("hidden", orcamentos.length > 0);
+        renderOrcamentosTotals(orcamentos);
+        updateBudgetChart();
+
+        orcamentos.forEach((orcamento) => {
+          const row = document.createElement("tr");
+          row.className = "transition-colors duration-150 hover:bg-white/5";
+
+          const cliente = document.createElement("td");
+          cliente.className = "whitespace-nowrap px-4 py-4 text-sm font-medium text-white";
+          cliente.textContent = orcamento.cliente || "";
+
+          const valor = document.createElement("td");
+          valor.className = "px-4 py-4 text-sm text-zinc-300";
+          valor.appendChild(createValueEditor(orcamento));
+
+          const estado = document.createElement("td");
+          estado.className = "whitespace-nowrap px-4 py-4 text-sm";
+          const badge = document.createElement("span");
+          badge.className = `inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${stateStyles[orcamento.estado] || 'bg-zinc-500/20 text-zinc-400'}`;
+          badge.textContent = orcamento.estado || "";
+          estado.appendChild(badge);
+
+          const descricao = document.createElement("td");
+          descricao.className = "min-w-64 px-4 py-4 text-sm text-zinc-300";
+          descricao.textContent = orcamento.descricao || "";
+
+          const actions = document.createElement("td");
+          actions.className = "whitespace-nowrap px-4 py-4 text-right text-sm";
+          const actionWrap = document.createElement("div");
+          actionWrap.className = "flex justify-end gap-2";
+          actionWrap.append(createStatusSelect(orcamento), createDeleteButton(`Eliminar orçamento de ${orcamento.cliente || ""}`, () => deleteOrcamento(orcamento.id)));
+          actions.appendChild(actionWrap);
+
+          row.append(cliente, valor, estado, descricao, actions);
+          orcamentosTable.appendChild(row);
+        });
+      }
+
+      // ==========================================
+      // RENDERIZAÇÃO OKR
+      // ==========================================
+
+      function renderOkrs() {
+        const okrs = getFilteredOkrs();
+        const okrsList = document.querySelector("#okrs-list");
+        const okrsEmpty = document.querySelector("#okrs-empty");
+        if (!okrsList) return;
+        okrsList.innerHTML = "";
+        okrsEmpty.classList.toggle("hidden", okrs.length > 0);
+
+        okrs.forEach((okr) => {
+          const progresso = normalizeProgress(okr.progresso);
+          const radius = 30;
+          const circumference = 2 * Math.PI * radius;
+          const offset = circumference - (progresso / 100) * circumference;
+
+          const item = document.createElement("div");
+          item.className = "okr-card";
+
+          item.innerHTML = `
+            <div class="okr-header">
+              <h3 class="okr-title">${escapeHtml(okr.titulo || "Sem título")}</h3>
+              <div class="okr-circle">
+                <svg viewBox="0 0 70 70">
+                  <circle class="okr-circle-bg" cx="35" cy="35" r="${radius}"></circle>
+                  <circle class="okr-circle-fill" cx="35" cy="35" r="${radius}" style="stroke-dasharray: ${circumference}; stroke-dashoffset: ${offset};"></circle>
+                </svg>
+                <div class="okr-circle-text">${progresso}%</div>
+              </div>
+            </div>
+
+            <div class="okr-progress-track">
+              <div class="okr-progress-fill" style="width: ${progresso}%;"></div>
+            </div>
+
+            <div class="okr-meta">
+              <div class="okr-meta-item">
+                <i data-lucide="user-round" class="size-3.5 text-cyan-400"></i>
+                <span>${escapeHtml(okr.responsavel || "Sem responsável")}</span>
+              </div>
+              <div class="okr-meta-item">
+                <i data-lucide="calendar-days" class="size-3.5 text-cyan-400"></i>
+                <span>Data limite: ${escapeHtml(formatDate(getOkrDeadline(okr)))}</span>
+              </div>
+            </div>
+
+            <div class="okr-actions">
+              <div class="col-span-2 flex gap-2">
+                <input type="number" min="0" max="100" value="${progresso}" class="okr-input" data-okr-id="${okr.id}" />
+                <button class="okr-btn okr-btn-primary flex-1">Atualizar %</button>
+              </div>
+              <div class="col-span-2 flex gap-2">
+                <input type="date" value="${getOkrDeadline(okr)}" class="okr-input" data-okr-id="${okr.id}" />
+                <button class="okr-btn okr-btn-secondary">Prazo</button>
+              </div>
+              <button class="col-span-2 okr-btn okr-btn-danger flex items-center justify-center gap-1">
+                <i data-lucide="trash-2" class="size-3"></i> Eliminar
+              </button>
+            </div>
+          `;
+
+          const updateBtn = item.querySelector('.okr-btn-primary');
+          const progressInput = item.querySelector('input[type="number"]');
+          updateBtn.addEventListener('click', function() {
+            const val = parseInt(progressInput.value);
+            if (!isNaN(val) && val >= 0 && val <= 100) {
+              updateOkrProgress(okr.id, val, this);
+            } else {
+              showToast("Valor deve ser entre 0 e 100", "error");
+            }
+          });
+
+          const deadlineBtn = item.querySelector('.okr-btn-secondary');
+          const deadlineInput = item.querySelector('input[type="date"]');
+          deadlineBtn.addEventListener('click', function() {
+            updateOkr(okr.id, { data_limite: deadlineInput.value || null }, this, "Prazo atualizado!");
+          });
+
+          const deleteBtn = item.querySelector('.okr-btn-danger');
+          deleteBtn.addEventListener('click', () => deleteOkr(okr.id));
+
+          okrsList.appendChild(item);
+        });
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // ==========================================
+      // FUNÇÕES CRUD SUPABASE
+      // ==========================================
+
+      async function fetchOrcamentos() {
+        requireSupabase();
+        const { data, error } = await db.from("orcamentos").select("*").order("id", { ascending: false });
+        if (error) throw error;
+        allOrcamentos = data || [];
+        renderOrcamentos();
+      }
+
+      async function fetchOkrs() {
+        requireSupabase();
+        const { data, error } = await db.from("okrs").select("*").order("id", { ascending: false });
+        if (error) throw error;
+        allOkrs = data || [];
+        renderOkrs();
+      }
+
+      async function updateOrcamento(id, changes, control, successMessage) {
+        if (!id) return;
+        try {
+          requireSupabase();
+          control.disabled = true;
+          setStatus("A atualizar orçamento...");
+          const { error } = await db.from("orcamentos").update(changes).eq("id", id);
+          if (error) throw error;
+          await fetchOrcamentos();
+          setStatus(successMessage, "success");
+          showToast(successMessage, "success");
+        } catch (error) {
+          console.error(error);
+          setStatus("Não foi possível atualizar o orçamento.", "error");
+          showToast("Não foi possível atualizar o orçamento.", "error");
+          await fetchOrcamentos().catch(() => {});
+        } finally {
+          control.disabled = false;
+        }
+      }
+
+      async function updateOkrProgress(id, progresso, control) {
+        if (!id) return;
+        try {
+          requireSupabase();
+          control.disabled = true;
+          setStatus("A atualizar progresso...");
+          const { error } = await db.from("okrs").update({ progresso }).eq("id", id);
+          if (error) throw error;
+          await fetchOkrs();
+          setStatus("Progresso atualizado.", "success");
+          showToast("Progresso atualizado!", "success");
+        } catch (error) {
+          console.error(error);
+          setStatus("Não foi possível atualizar o progresso.", "error");
+          showToast("Não foi possível atualizar o progresso.", "error");
+        } finally {
+          control.disabled = false;
+        }
+      }
+
+      async function updateOkr(id, changes, control, successMessage) {
+        if (!id) return;
+        try {
+          requireSupabase();
+          control.disabled = true;
+          setStatus("A atualizar objetivo...");
+          const { error } = await db.from("okrs").update(changes).eq("id", id);
+          if (error) throw error;
+          await fetchOkrs();
+          setStatus(successMessage, "success");
+          showToast(successMessage, "success");
+        } catch (error) {
+          console.error(error);
+          setStatus("Não foi possível atualizar o objetivo.", "error");
+          showToast("Não foi possível atualizar o objetivo.", "error");
+        } finally {
+          control.disabled = false;
+        }
+      }
+
+      async function deleteOrcamento(id) {
+        if (!id || !window.confirm("Eliminar este orçamento?")) return;
+        try {
+          requireSupabase();
+          setStatus("A eliminar orçamento...");
+          const { error } = await db.from("orcamentos").delete().eq("id", id);
+          if (error) throw error;
+          await fetchOrcamentos();
+          setStatus("Orçamento eliminado.", "success");
+          showToast("Registo eliminado com sucesso da base de dados!", "danger");
+        } catch (error) {
+          console.error(error);
+          setStatus("Não foi possível eliminar o orçamento.", "error");
+          showToast("Não foi possível eliminar o orçamento.", "error");
+        }
+      }
+
+      async function deleteOkr(id) {
+        if (!id || !window.confirm("Eliminar este objetivo?")) return;
+        try {
+          requireSupabase();
+          setStatus("A eliminar objetivo...");
+          const { error } = await db.from("okrs").delete().eq("id", id);
+          if (error) throw error;
+          await fetchOkrs();
+          setStatus("Objetivo eliminado.", "success");
+          showToast("Registo eliminado com sucesso da base de dados!", "danger");
+        } catch (error) {
+          console.error(error);
+          setStatus("Não foi possível eliminar o objetivo.", "error");
+          showToast("Não foi possível eliminar o objetivo.", "error");
+        }
+      }
+
+      async function loadDashboard() {
+        if (!db || !currentUser) return;
+        try {
+          setStatus("A carregar dados...");
+          await Promise.all([fetchOrcamentos(), fetchOkrs()]);
+          setStatus("Dados atualizados.", "success");
+        } catch (error) {
+          console.error(error);
+          setStatus("Não foi possível carregar os dados do Supabase.", "error");
+          showToast("Não foi possível carregar os dados.", "error");
+        }
+      }
+
+      function showAuthScreen() {
+        currentUser = null;
+        allOrcamentos = [];
+        allOkrs = [];
+        const dashboardContainer = document.querySelector("#dashboard-container");
+        if (dashboardContainer) {
+          dashboardContainer.innerHTML = "";
+        }
+        elements.authScreen.classList.remove("hidden");
+        elements.authScreen.classList.remove("hidden");
+        elements.authScreen.style.display = "grid";
+        dashboardInjected = false;
+        enableLoginScrollLock();
+      }
+
+      function showApp(user) {
+        currentUser = user;
+        elements.authScreen.style.display = "none";
+        elements.authScreen.classList.add("hidden");
+        
+        if (!dashboardInjected) {
+          const dashboardContainer = document.querySelector("#dashboard-container");
+          dashboardContainer.innerHTML = buildDashboardHTML();
+          dashboardInjected = true;
+          setupDashboardEvents();
+        }
+        
+        const userEmail = document.querySelector("#user-email");
+        if (userEmail) userEmail.textContent = user?.email || "";
+        
+        setActiveSection("fpas");
+        loadDashboard();
+        enableDashboardScroll();
+      }
+
+      function setupDashboardEvents() {
+        const logoutBtn = document.querySelector("#logout-button");
+        const logoutBtnMobile = document.querySelector("#logout-button-mobile");
+        const focusModeBtn = document.querySelector("#focus-mode-btn");
+        const themeToggleBtn = document.querySelector("#theme-toggle-btn");
+        const navItems = document.querySelectorAll(".nav-item");
+        const orcamentoForm = document.querySelector("#orcamento-form");
+        const okrForm = document.querySelector("#okr-form");
+        const progressoInput = document.querySelector("#progresso");
+        const progressoPreview = document.querySelector("#progresso-preview");
+        const orcamentoSearch = document.querySelector("#orcamento-search");
+        const orcamentoStatusFilter = document.querySelector("#orcamento-status-filter");
+        const clearOrcamentoFilters = document.querySelector("#clear-orcamento-filters");
+        const exportCsvBtn = document.querySelector("#export-csv-button");
+        const okrResponsavelFilter = document.querySelector("#okr-responsavel-filter");
+        const clearOkrFilters = document.querySelector("#clear-okr-filters");
+
+        if (logoutBtn) logoutBtn.addEventListener("click", handleLogout);
+        if (logoutBtnMobile) logoutBtnMobile.addEventListener("click", handleLogout);
+        if (focusModeBtn) focusModeBtn.addEventListener("click", toggleFocusMode);
+        if (themeToggleBtn) themeToggleBtn.addEventListener("click", toggleTheme);
+
+        navItems.forEach((item) => {
+          item.addEventListener("click", () => setActiveSection(item.dataset.section));
+        });
+
+        if (orcamentoForm) {
+          orcamentoForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const button = event.submitter;
+            const formData = new FormData(orcamentoForm);
+            const valor = Number(formData.get("valor"));
+            if (!Number.isFinite(valor) || valor < 0) {
+              showToast("O valor do orçamento não pode ser negativo.", "error");
+              return;
+            }
+            const payload = {
+              cliente: formData.get("cliente").trim(),
+              valor,
+              estado: formData.get("estado"),
+              descricao: formData.get("descricao").trim(),
+            };
+            try {
+              requireSupabase();
+              button.disabled = true;
+              setStatus("A guardar orçamento...");
+              const { error } = await db.from("orcamentos").insert(payload);
+              if (error) throw error;
+              orcamentoForm.reset();
+              await fetchOrcamentos();
+              setStatus("Orçamento adicionado.", "success");
+              showToast("Orçamento adicionado com sucesso!", "success");
+            } catch (error) {
+              console.error(error);
+              setStatus("Não foi possível guardar o orçamento.", "error");
+              showToast("Não foi possível guardar o orçamento.", "error");
+            } finally {
+              button.disabled = false;
+            }
+          });
+        }
+
+        if (okrForm) {
+          okrForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const button = event.submitter;
+            const formData = new FormData(okrForm);
+            const progresso = normalizeProgress(formData.get("progresso"));
+            const payload = {
+              titulo: formData.get("titulo").trim(),
+              progresso,
+              responsavel: formData.get("responsavel").trim(),
+              data_limite: formData.get("data_limite") || null,
+            };
+            try {
+              requireSupabase();
+              button.disabled = true;
+              setStatus("A guardar objetivo...");
+              const { error } = await db.from("okrs").insert(payload);
+              if (error) throw error;
+              okrForm.reset();
+              if (progressoInput) progressoInput.value = 50;
+              if (progressoPreview) progressoPreview.textContent = "50%";
+              const dataLimiteInput = document.querySelector("#data-limite");
+              if (dataLimiteInput) dataLimiteInput.value = "";
+              await fetchOkrs();
+              setStatus("Objetivo adicionado.", "success");
+              showToast("Objetivo adicionado com sucesso!", "success");
+            } catch (error) {
+              console.error(error);
+              setStatus("Não foi possível guardar o objetivo.", "error");
+              showToast("Não foi possível guardar o objetivo.", "error");
+            } finally {
+              button.disabled = false;
+            }
+          });
+        }
+
+        if (progressoInput && progressoPreview) {
+          progressoInput.addEventListener("input", () => {
+            progressoPreview.textContent = `${progressoInput.value}%`;
+          });
+        }
+
+        if (orcamentoSearch) orcamentoSearch.addEventListener("input", renderOrcamentos);
+        if (orcamentoStatusFilter) orcamentoStatusFilter.addEventListener("change", renderOrcamentos);
+        if (clearOrcamentoFilters) {
+          clearOrcamentoFilters.addEventListener("click", () => {
+            if (orcamentoSearch) orcamentoSearch.value = "";
+            if (orcamentoStatusFilter) orcamentoStatusFilter.value = "";
+            renderOrcamentos();
+          });
+        }
+        if (exportCsvBtn) exportCsvBtn.addEventListener("click", exportOrcamentosCsv);
+
+        if (okrResponsavelFilter) okrResponsavelFilter.addEventListener("input", renderOkrs);
+        if (clearOkrFilters) {
+          clearOkrFilters.addEventListener("click", () => {
+            if (okrResponsavelFilter) okrResponsavelFilter.value = "";
+            renderOkrs();
+          });
+        }
+      }
+
+      // ==========================================
+      // MODO FOCO (EXPANDIR DASHBOARD)
+      // ==========================================
+
+      let isFocusMode = false;
+
+      function toggleFocusMode() {
+        isFocusMode = !isFocusMode;
+        const appShell = document.querySelector("#app-shell");
+        if (!appShell) return;
+        
+        if (isFocusMode) {
+          appShell.classList.add('sidebar-hidden');
+          showToast('Dashboard expandido', 'info');
+        } else {
+          appShell.classList.remove('sidebar-hidden');
+          showToast('Barra lateral restaurada', 'info');
+        }
+      }
+
+      // ==========================================
+      // ALTERNADOR DE TEMA
+      // ==========================================
+
+      let isDarkMode = true;
+
+      function toggleTheme() {
+        isDarkMode = !isDarkMode;
+        const body = document.body;
+        
+        if (isDarkMode) {
+          body.classList.remove('light-mode');
+          showToast('Modo escuro ativado', 'info');
+        } else {
+          body.classList.add('light-mode');
+          showToast('Modo claro ativado', 'info');
+        }
+        
+        updateBudgetChart();
+      }
+
+      // ==========================================
+      // EXPORT CSV
+      // ==========================================
+
+      function csvCell(value) {
+        const text = String(value ?? "");
+        return `"${text.replace(/"/g, '""')}"`;
+      }
+
+      function exportOrcamentosCsv() {
+        const orcamentos = getFilteredOrcamentos();
+        if (!orcamentos.length) {
+          showToast("Não existem orçamentos para exportar.", "error");
+          return;
+        }
+        const headers = ["Cliente", "Valor", "Estado", "Descrição"];
+        const rows = orcamentos.map((orcamento) => [
+          orcamento.cliente || "",
+          Number(orcamento.valor || 0).toFixed(2),
+          orcamento.estado || "",
+          orcamento.descricao || "",
+        ]);
+        const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+        const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `orcamentos-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast("CSV exportado com sucesso!", "success");
+      }
+
+      // ==========================================
+      // AUTH
+      // ==========================================
+
+      async function handleLogin(event) {
+        event.preventDefault();
+        requireSupabase();
+        const email = elements.authEmail.value.trim();
+        const password = elements.authPassword.value;
+        try {
+          setAuthMessage("A iniciar sessão...");
+          const { data, error } = await db.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          setAuthMessage("");
+          showToast("Login efetuado com sucesso!", "success");
+          showApp(data.user);
+        } catch (error) {
+          console.error(error);
+          setAuthMessage(error.message || "Não foi possível iniciar sessão.", "error");
+        }
+      }
+
+      async function handleSignup() {
+        requireSupabase();
+        const email = elements.authEmail.value.trim();
+        const password = elements.authPassword.value;
+        if (!email || password.length < 6) {
+          setAuthMessage("Indica um email válido e uma password com pelo menos 6 caracteres.", "error");
+          return;
+        }
+        try {
+          elements.signupButton.disabled = true;
+          setAuthMessage("A criar conta...");
+          const { data, error } = await db.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data.session && data.user) {
+            setAuthMessage("");
+            showToast("Conta criada com sucesso!", "success");
+            showApp(data.user);
+            return;
+          }
+          setAuthMessage("Conta criada. Confirma o email antes de fazer login.", "success");
+          showToast("Conta criada. Verifica o teu email.", "success");
+        } catch (error) {
+          console.error(error);
+          setAuthMessage(error.message || "Não foi possível criar a conta.", "error");
+        } finally {
+          elements.signupButton.disabled = false;
+        }
+      }
+
+      async function handleLogout() {
+        if (!db) return;
+        try {
+          await db.auth.signOut();
+          showToast("Sessão terminada.", "success");
+          showAuthScreen();
+        } catch (error) {
+          console.error(error);
+          showToast("Não foi possível terminar sessão.", "error");
+        }
+      }
+
+      async function initAuth() {
+        if (!db) {
+          setAuthMessage("Não foi possível carregar o SDK do Supabase.", "error");
+          return;
+        }
+        const { data } = await db.auth.getSession();
+        if (data.session?.user) {
+          showApp(data.session.user);
+        } else {
+          showAuthScreen();
+        }
+        db.auth.onAuthStateChange((_event, session) => {
+          if (session?.user) {
+            showApp(session.user);
+          } else {
+            showAuthScreen();
+          }
+        });
+      }
+
+      // ==========================================
+      // EVENT LISTENERS (AUTH)
+      // ==========================================
+
+      elements.authForm.addEventListener("submit", handleLogin);
+      elements.signupButton.addEventListener("click", handleSignup);
+
+      // ==========================================
+      // INICIALIZAÇÃO
+      // ==========================================
+
+      initAuth();
+    </script>
+  </body>
+</html>
